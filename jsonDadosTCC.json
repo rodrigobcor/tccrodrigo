@@ -1,47 +1,57 @@
 {
-  "periodoIngresso": "ANO/X",
-  "metodoIngresso": ["Vestibular", "Aproveitamento de Estudos", "Transferência Externa Obrigatória", "Transferência Externa Facultativa", "Convênio de Cooperação Internacional", "Matrícula Cortesia"],
-  "situacaoMatricula": ["Ativa", "Trancada", "Afastamento"],
-  "nomeCurso": "Nome do Curso",
-  "mesEanoConclusao": "Data Válida",
-  "periodoConclusao": "ANO/X",
-  "situacaoPorPeriodo": [
-    {"periodo": "ANO/X", "situacao": ["Cursado", "Inscrito"]}
-  ],
-  "situacaoDisciplinasPorPeriodo": [
-    {"periodo": "ANO/X", "nomeDisciplina": "nome", "situacao": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]}
-  ],
-  "tetraplegia": false,
-  "paraplegia": false,
-  "diplegia": false,
-  "hemiplegia": false,
-  "monoplegia": false,
-  "amputacao": false,
-  "nanismo": false,
-  "paralisiaCerebral": false,
-  "multiplasDeficiencias": false,
-  "surdocegueira": false,
-  "surdez": false,
-  "deficienciaAuditivaParcial": false,
-  "cegueira": false,
-  "baixaVisao": false,
-  "visaoMonocular": false,
-  "deficienciaIntelectual": false,
-  "sindromeDeDown": false,
-  "TEA": false,
-  "TDAH": false,
-  "sindromeDeRett": false,
-  "sindromeDeHeller": false,
-  "dislexia": false,
-  "dislalia": false,
-  "disgrafia": false,
-  "discalculia": false,
-  "transtornoOpositorDesafiador": false,
-  "AH/SD.": false,
-  "outros": false,
-  "informeOutros": "",
-  "deficienciasFisicoMotoras": ["Tetraplegia", "Paraplegia, Diplegia", "Hemiplegia", "Monoplegia", "Amputação", "Nanismo", "Paralisia Cerebral", "Múltiplas Deficiências"],
-  "deficienciasSensoriais": ["Surdocegueira", "Surdez", "Auditiva (Parcial)", "Cegueira", "Baixa Visão", "Visão monocular"],
-  "dificuldadesDeAprendizagem": ["Dislexia", "Dislalia", "Disgrafia", "Discalculia"],
-  "TGD": ["Síndrome de Rett", "Síndrome de Heller"]
+  "acesso": {
+    "periodoIngresso": "ANO/X",
+    "metodoIngresso": ["Vestibular", "Aproveitamento de Estudos", "Transferência Externa Obrigatória", "Transferência Externa Facultativa", "Convênio de Cooperação Internacional", "Matrícula Cortesia"],
+    "nomeCurso": "Nome do Curso"
+  },
+  "permanencia": {
+    "situacaoMatricula": ["Ativa", "Trancada", "Afastamento"],
+    "situacaoPorPeriodo": [
+      {"periodo": "ANO/X", "situacao": ["Cursado", "Inscrito"]}
+    ],
+    "situacaoDisciplinasPorPeriodo": [
+      {"periodo": "ANO/X", "nomeDisciplina": "nome", "situacao": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]}
+    ]
+  },
+  "conclusao": {
+    "mesEanoConclusao": "Data Válida",
+    "periodoConclusao": "ANO/X"
+  },
+  "condicao": {
+    "fisicoMotora": {
+      "tetraplegia": false,
+      "paraplegia": false,
+      "diplegia": false,
+      "hemiplegia": false,
+      "monoplegia": false,
+      "amputacao": false,
+      "nanismo": false,
+      "paralisiaCerebral": false,
+      "multiplasDeficiencias": false
+    },
+    "sensorial": {
+      "surdocegueira": false,
+      "surdez": false,
+      "deficienciaAuditivaParcial": false,
+      "cegueira": false,
+      "baixaVisao": false,
+      "visaoMonocular": false
+    },
+    "intelectuais": {
+      "limitacaoCognitiva": false,
+      "sindromeDeDown": false,
+      "TEA": false,
+      "sindromeDeRett": false,
+      "sindromeDeHeller": false,
+      "dislexia": false,
+      "dislalia": false,
+      "disgrafia": false,
+      "discalculia": false,
+      "TDAH": false,
+      "TOD": false,
+      "AH/SD.": false
+    },
+    "outros": false,
+    "informeOutros": "String"
+  }
 }
