@@ -7,21 +7,19 @@
     "mesEanoConclusao": "Data Válida",
     "periodoConclusao": "ANO/X"
   },
-  "permanencia": {
-    "situacaoMatricula": ["Ativa", "Trancada", "Afastamento"],
-    "situacaoPorPeriodo": [
-      {
-        "periodo": "ANO/X",
-        "situacao": ["Cursado", "Inscrito"],
-        "disciplinasCursadas": [
-          { 
-            "nomeDisciplina": "nome",
-            "resultado": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]
-          }
-        ]
-      }
-    ]
-  },
+  "situacaoMatricula": ["Ativa", "Trancada", "Afastamento"],
+  "situacaoPorPeriodo": [
+    {
+      "periodo": "ANO/X",
+      "situacao": ["Cursado", "Inscrito"],
+      "disciplinasCursadas": [
+        { 
+          "nomeDisciplina": "nome",
+          "resultado": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]
+        }
+      ]
+    }
+  ],
   "condicaoSaude": {
     "fisicoMotora": {
       "tetraplegia": false,
