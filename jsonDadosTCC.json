@@ -38,19 +38,23 @@
       "visaoMonocular": false
     },
     "intelectuais": {
-      "limitacaoCognitiva": false,
-      "sindromeDeDown": false,
-      "TEA": false,
+      "limitacaoCognitiva": false
+    },
+    "sindromeDeDown": false,
+    "transtornoEspectroAutista": false,
+    "transtornosGlobaisDesenvolvimento": {
       "sindromeDeRett": false,
-      "sindromeDeHeller": false,
+      "sindromeDeHeller": false
+    },
+    "dificuldadesAprendizagem": {
       "dislexia": false,
       "dislalia": false,
       "disgrafia": false,
-      "discalculia": false,
-      "TDAH": false,
-      "TOD": false,
-      "AH/SD.": false
+      "discalculia": false
     },
+    "transtornoDefictAtencaoHiperatividade": false,
+    "transtornoOpositorDesafiador": false,
+    "altasHabilidadesSuperDotacao.": false,
     "outros": false,
     "informeOutros": "String"
   }
