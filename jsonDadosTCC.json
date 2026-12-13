@@ -1,21 +1,26 @@
 {
-  "acesso": {
+  "curso": {
+    "nomeCurso": "Nome do Curso",
     "periodoIngresso": "ANO/X",
-    "metodoIngresso": ["Vestibular", "Aproveitamento de Estudos", "Transferência Externa Obrigatória", "Transferência Externa Facultativa", "Convênio de Cooperação Internacional", "Matrícula Cortesia"],
-    "nomeCurso": "Nome do Curso"
+    "metodoIngresso": 
+    ["Vestibular", "Aproveitamento de Estudos", "Transferência Externa Obrigatória", "Transferência Externa Facultativa", "Convênio de Cooperação Internacional", "Matrícula Cortesia"],
+    "mesEanoConclusao": "Data Válida",
+    "periodoConclusao": "ANO/X"
   },
   "permanencia": {
     "situacaoMatricula": ["Ativa", "Trancada", "Afastamento"],
     "situacaoPorPeriodo": [
-      {"periodo": "ANO/X", "situacao": ["Cursado", "Inscrito"]}
-    ],
-    "situacaoDisciplinasPorPeriodo": [
-      {"periodo": "ANO/X", "nomeDisciplina": "nome", "situacao": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]}
+      {
+        "periodo": "ANO/X",
+        "situacao": ["Cursado", "Inscrito"],
+        "disciplinasCursadas": [
+          { 
+            "nomeDisciplina": "nome",
+            "resultado": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]
+          }
+        ]
+      }
     ]
-  },
-  "conclusao": {
-    "mesEanoConclusao": "Data Válida",
-    "periodoConclusao": "ANO/X"
   },
   "condicaoSaude": {
     "fisicoMotora": {
