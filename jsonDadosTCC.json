@@ -17,7 +17,7 @@
     "mesEanoConclusao": "Data Válida",
     "periodoConclusao": "ANO/X"
   },
-  "condicao": {
+  "condicaoSaude": {
     "fisicoMotora": {
       "tetraplegia": false,
       "paraplegia": false,
