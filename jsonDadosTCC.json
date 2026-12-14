@@ -15,7 +15,8 @@
     "situacaoMatricula": [
       "Ativa",
       "Trancada",
-      "Afastamento"
+      "Afastamento",
+      "Concluida"
     ],
     "situacaoPorPeriodo": [
       {
