@@ -8,7 +8,7 @@ const VALORES_EM_LISTA = false; // true => "metodoIngresso": ["Vestibular"]
 const OPCOES = {
   metodoIngresso: ['Vestibular', 'Aproveitamento de Estudos', 'Transferência Externa Obrigatória',
     'Transferência Externa Facultativa', 'Convênio de Cooperação Internacional', 'Matrícula Cortesia'],
-  situacaoMatricula: ['Ativa', 'Trancada', 'Afastamento'],
+  situacaoMatricula: ['Ativa', 'Trancada', 'Afastamento', 'Concluida'],
   situacaoPeriodo: ['Cursado', 'Inscrito'],
   resultado: ['Aprov. Nota', 'Reprov. Nota', 'Cancelado', 'Reprov. Freq.']
 };
