@@ -1,210 +1,326 @@
 /**
- * Gera um ficheiro JSON no Google Drive a partir desta folha de cálculo.
- * 1) Executar "Preparar folhas"  2) Preencher  3) Executar "Gerar JSON"
+ * Gera registos fictícios de alunos e grava-os numa folha de cálculo do Google Sheets.
+ * A folha é criada na primeira execução e atualizada nas seguintes.
+ * Para executar: selecionar a função gerarFolhaDeCalculo e clicar em "Executar".
  */
-const ANOS_ATRAS = 12;          // aceita anos desde (ano atual - 12) até ao ano atual
-const VALORES_EM_LISTA = false; // true => "metodoIngresso": ["Vestibular"]
-
-const OPCOES = {
-  metodoIngresso: ['Vestibular', 'Aproveitamento de Estudos', 'Transferência Externa Obrigatória',
-    'Transferência Externa Facultativa', 'Convênio de Cooperação Internacional', 'Matrícula Cortesia'],
-  situacaoMatricula: ['Ativa', 'Trancada', 'Afastamento', 'Concluida'],
-  situacaoPeriodo: ['Cursado', 'Inscrito'],
-  resultado: ['Aprov. Nota', 'Reprov. Nota', 'Cancelado', 'Reprov. Freq.']
+const CONFIG = {
+  quantidade: 20,          // número de registos a gerar
+  anosRetroativos: 12,     // AAAA >= ano atual - 12
+  minPeriodosCurso: 8,     // duração mínima para concluir o curso
+  maxPeriodosCurso: 12,    // duração máxima gerada
+  probConcluido: 0.3,
+  probComCondicaoSaude: 0.2,
+  nomeFicheiro: 'dados_alunos'
 };
 
-// [grupo, chaves]; grupo vazio = chave diretamente em "condicaoSaude"
-const SAUDE = [
-  ['fisicoMotora', ['tetraplegia', 'paraplegia', 'diplegia', 'hemiplegia', 'monoplegia',
-    'amputacao', 'nanismo', 'paralisiaCerebral', 'multiplasDeficiencias']],
-  ['sensorial', ['surdocegueira', 'surdez', 'deficienciaAuditivaParcial', 'cegueira',
-    'baixaVisao', 'visaoMonocular']],
-  ['intelectual', ['limitacaoCognitiva']],
-  ['transtornosGlobaisDesenvolvimento', ['sindromeDeRett', 'sindromeDeHeller']],
-  ['dificuldadesAprendizagem', ['dislexia', 'dislalia', 'disgrafia', 'discalculia']],
-  ['', ['sindromeDeDown', 'transtornoEspectroAutista', 'transtornoDefictAtencaoHiperatividade',
-    'transtornoOpositorDesafiador', 'altasHabilidadesSuperDotacao.']]
+const NOME_CURSO = 'Ciência da Computação';
+
+// 40 disciplinas: chegam para 12 períodos com até 3 disciplinas cada
+const DISCIPLINAS = [
+  'Algoritmos', 'Programação I', 'Programação II', 'Estruturas de Dados', 'Cálculo I',
+  'Cálculo II', 'Álgebra Linear', 'Geometria Analítica', 'Matemática Discreta', 'Lógica',
+  'Probabilidade e Estatística', 'Física', 'Circuitos Digitais', 'Arquitetura de Computadores',
+  'Sistemas Operativos', 'Redes de Computadores', 'Bases de Dados', 'Engenharia de Software',
+  'Programação Orientada a Objetos', 'Análise de Algoritmos', 'Teoria da Computação',
+  'Linguagens Formais', 'Compiladores', 'Paradigmas de Programação', 'Inteligência Artificial',
+  'Aprendizagem Automática', 'Computação Gráfica', 'Sistemas Distribuídos', 'Segurança Informática',
+  'Interação Pessoa-Máquina', 'Desenvolvimento Web', 'Desenvolvimento Móvel', 'Computação em Nuvem',
+  'Cálculo Numérico', 'Investigação Operacional', 'Processamento de Imagem', 'Ciência de Dados',
+  'Gestão de Projetos', 'Ética na Computação', 'Projeto Final'
 ];
 
-const CAMPOS_CURSO = ['nomeCurso', 'periodoIngresso', 'metodoIngresso',
-  'periodoConclusao', 'mesEanoConclusao', 'situacaoMatricula'];
+const METODOS_INGRESSO = [
+  'Vestibular',
+  'Aproveitamento de Estudos',
+  'Transferência Externa Obrigatória',
+  'Transferência Externa Facultativa',
+  'Convênio de Cooperação Internacional',
+  'Matrícula Cortesia'
+];
 
-function onOpen() {
-  SpreadsheetApp.getUi().createMenu('JSON')
-    .addItem('Preparar folhas', 'prepararFolhas')
-    .addItem('Gerar JSON', 'gerarJson')
-    .addToUi();
+const SITUACOES_MATRICULA = ['Ativa', 'Trancada', 'Afastamento', 'Concluida'];
+const RESULTADOS = ['Aprov. Nota', 'Reprov. Nota', 'Cancelado', 'Reprov. Freq.'];
+const OUTRAS_CONDICOES = ['Daltonismo', 'Epilepsia', 'Mobilidade reduzida temporária'];
+
+
+function gerarFolhaDeCalculo() {
+  const registos = [];
+  for (let i = 0; i < CONFIG.quantidade; i++) {
+    registos.push(gerarRegisto());
+  }
+
+  const folha = obterFolha();
+  escreverAlunos(obterAba(folha, 'Alunos'), registos);
+  escreverDisciplinas(obterAba(folha, 'Disciplinas'), registos);
+
+  Logger.log('Folha de cálculo atualizada: ' + folha.getUrl());
 }
 
-function periodosValidos_() {
-  const atual = new Date().getFullYear();
-  const lista = [];
-  for (let ano = atual; ano >= atual - ANOS_ATRAS; ano--) {
-    lista.push(ano + '/1', ano + '/2');
-  }
-  return lista;
-}
 
-function lista_(valores) {
-  return SpreadsheetApp.newDataValidation()
-    .requireValueInList(valores, true)
-    .setAllowInvalid(false)
-    .build();
-}
+// Reutiliza a folha já criada; só cria outra se não existir ou estiver no lixo
+function obterFolha() {
+  const propriedades = PropertiesService.getScriptProperties();
+  const id = propriedades.getProperty('ID_FOLHA');
 
-/** Cria as folhas em falta. Não apaga folhas já existentes. */
-function prepararFolhas() {
-  const ss = SpreadsheetApp.getActive();
-  const periodos = periodosValidos_();
-
-  if (!ss.getSheetByName('Curso')) {
-    const f = ss.insertSheet('Curso');
-    f.getRange('A1:B1').setValues([['Campo', 'Valor']]).setFontWeight('bold');
-    f.getRange(2, 1, CAMPOS_CURSO.length, 1).setValues(CAMPOS_CURSO.map(c => [c]));
-    f.getRange('B2:B7').setNumberFormat('@');
-    f.getRange('B3').setDataValidation(lista_(periodos));
-    f.getRange('B4').setDataValidation(lista_(OPCOES.metodoIngresso));
-    f.getRange('B5').setDataValidation(lista_(periodos));
-    f.getRange('B6').setNote('Formato DD/MM/AAAA (pode ficar vazio)');
-    f.getRange('B7').setDataValidation(lista_(OPCOES.situacaoMatricula));
-    f.setColumnWidths(1, 2, 260);
-  }
-
-  if (!ss.getSheetByName('Periodos')) {
-    const f = ss.insertSheet('Periodos');
-    f.getRange('A1:D1')
-      .setValues([['periodo', 'situacao', 'nomeDisciplina', 'resultado']])
-      .setFontWeight('bold');
-    f.getRange('A2:D500').setNumberFormat('@');
-    f.getRange('A2:A500').setDataValidation(lista_(periodos));
-    f.getRange('B2:B500').setDataValidation(lista_(OPCOES.situacaoPeriodo));
-    f.getRange('D2:D500').setDataValidation(lista_(OPCOES.resultado));
-    f.setColumnWidths(1, 4, 180);
-  }
-
-  if (!ss.getSheetByName('Saude')) {
-    const f = ss.insertSheet('Saude');
-    const linhas = [];
-    SAUDE.forEach(([grupo, chaves]) => chaves.forEach(c => linhas.push([grupo, c])));
-    f.getRange('A1:C1').setValues([['grupo', 'condicao', 'valor']]).setFontWeight('bold');
-    f.getRange(2, 1, linhas.length, 2).setValues(linhas);
-    f.getRange(2, 3, linhas.length, 1).insertCheckboxes();
-    f.getRange(linhas.length + 2, 2).setValue('outras');
-    f.setColumnWidths(1, 3, 260);
-  }
-}
-
-function gerarJson() {
-  const ss = SpreadsheetApp.getActive();
-  const ui = SpreadsheetApp.getUi();
-  const fCurso = ss.getSheetByName('Curso');
-  const fPeriodos = ss.getSheetByName('Periodos');
-  const fSaude = ss.getSheetByName('Saude');
-  if (!fCurso || !fPeriodos || !fSaude) {
-    ui.alert('Execute primeiro "Preparar folhas".');
-    return;
-  }
-
-  const erros = [];
-  const periodos = periodosValidos_();
-  const validar = (valor, opcoes, campo) => {
-    if (!opcoes.includes(valor)) erros.push(campo + ': valor inválido ou vazio ("' + valor + '")');
-    return VALORES_EM_LISTA ? [valor] : valor;
-  };
-
-  // Curso
-  const v = {};
-  fCurso.getRange(2, 1, CAMPOS_CURSO.length, 2).getDisplayValues()
-    .forEach(([campo, valor]) => v[campo] = valor.trim());
-
-  if (!v.nomeCurso) erros.push('nomeCurso: obrigatório');
-  if (!periodos.includes(v.periodoIngresso)) erros.push('periodoIngresso: inválido ou vazio');
-  if (v.periodoConclusao) {
-    if (!periodos.includes(v.periodoConclusao)) erros.push('periodoConclusao: inválido');
-    else if (v.periodoConclusao < v.periodoIngresso) erros.push('periodoConclusao: anterior ao ingresso');
-  }
-  if (v.mesEanoConclusao && !dataValida_(v.mesEanoConclusao)) {
-    erros.push('mesEanoConclusao: use DD/MM/AAAA, com data real e ano permitido');
-  }
-
-  const curso = {
-    nomeCurso: v.nomeCurso,
-    periodoIngresso: v.periodoIngresso,
-    metodoIngresso: validar(v.metodoIngresso, OPCOES.metodoIngresso, 'metodoIngresso'),
-    periodoConclusao: v.periodoConclusao || null,
-    mesEanoConclusao: v.mesEanoConclusao || null,
-    situacaoMatricula: validar(v.situacaoMatricula, OPCOES.situacaoMatricula, 'situacaoMatricula'),
-    situacaoPorPeriodo: []
-  };
-
-  // Períodos e disciplinas
-  const mapa = {};
-  fPeriodos.getRange('A2:D500').getDisplayValues().forEach((linha, i) => {
-    const [periodo, situacao, disciplina, resultado] = linha.map(x => x.trim());
-    if (!periodo && !situacao && !disciplina && !resultado) return;
-    const onde = 'Periodos, linha ' + (i + 2);
-
-    if (!periodos.includes(periodo)) erros.push(onde + ': período inválido');
-    else if (periodo < v.periodoIngresso) erros.push(onde + ': período anterior ao ingresso');
-
-    if (!mapa[periodo]) {
-      mapa[periodo] = {
-        periodo: periodo,
-        situacaoTexto: situacao,
-        situacao: validar(situacao, OPCOES.situacaoPeriodo, onde + ', situacao'),
-        disciplinasCursadas: []
-      };
-    } else if (situacao && situacao !== mapa[periodo].situacaoTexto) {
-      erros.push(onde + ': situação diferente para o mesmo período');
+  if (id) {
+    try {
+      if (!DriveApp.getFileById(id).isTrashed()) {
+        return SpreadsheetApp.openById(id);
+      }
+    } catch (erro) {
+      // Só cria uma nova se o ficheiro já não existir; outros erros são mostrados
+      if (!/no item with the given id/i.test(erro.message)) throw erro;
     }
+  }
 
-    if (disciplina) {
-      mapa[periodo].disciplinasCursadas.push({
-        nomeDisciplina: disciplina,
-        resultado: validar(resultado, OPCOES.resultado, onde + ', resultado')
+  const folha = SpreadsheetApp.create(CONFIG.nomeFicheiro);
+  folha.getSheets()[0].setName('Alunos');
+  propriedades.setProperty('ID_FOLHA', folha.getId());
+  return folha;
+}
+
+function obterAba(folha, nome) {
+  return folha.getSheetByName(nome) || folha.insertSheet(nome);
+}
+
+
+/* ---------- Escrita no Sheets ---------- */
+
+// Uma linha por aluno: dados do curso e condição de saúde
+function escreverAlunos(aba, registos) {
+  const camposCurso = ['nomeCurso', 'periodoIngresso', 'metodoIngresso',
+    'periodoConclusao', 'mesEanoConclusao', 'situacaoMatricula'];
+  const saude = registos.map(r => achatar(r.condicaoSaude));
+  const camposSaude = Object.keys(saude[0]);
+
+  const cabecalho = ['idAluno', ...camposCurso, ...camposSaude];
+  const linhas = registos.map((r, i) => [
+    i + 1,
+    ...camposCurso.map(campo => r.curso[campo] ?? ''),
+    ...camposSaude.map(campo => saude[i][campo])
+  ]);
+
+  escreverTabela(aba, cabecalho, linhas);
+
+  // Apresenta os campos booleanos como caixas de verificação
+  camposSaude.forEach(campo => {
+    if (typeof saude[0][campo] === 'boolean') {
+      aba.getRange(2, cabecalho.indexOf(campo) + 1, linhas.length, 1).insertCheckboxes();
+    }
+  });
+}
+
+// Uma linha por disciplina em cada período; liga à aba "Alunos" por idAluno
+function escreverDisciplinas(aba, registos) {
+  const cabecalho = ['idAluno', 'periodo', 'situacao', 'nomeDisciplina', 'resultado'];
+  const linhas = [];
+
+  registos.forEach((r, i) => {
+    r.curso.situacaoPorPeriodo.forEach(p => {
+      p.disciplinasCursadas.forEach(d => {
+        linhas.push([i + 1, p.periodo, p.situacao, d.nomeDisciplina, d.resultado ?? '']);
       });
-    } else if (resultado) {
-      erros.push(onde + ': resultado sem nome de disciplina');
+    });
+  });
+
+  escreverTabela(aba, cabecalho, linhas);
+}
+
+function escreverTabela(aba, cabecalho, linhas) {
+  const dados = [cabecalho, ...linhas];
+
+  // Apaga os dados, a formatação e as caixas de verificação da execução anterior
+  aba.clear();
+  aba.getRange(1, 1, aba.getMaxRows(), aba.getMaxColumns()).clearDataValidations();
+
+  // Acrescenta linhas e colunas se a aba for pequena demais
+  if (dados.length > aba.getMaxRows()) {
+    aba.insertRowsAfter(aba.getMaxRows(), dados.length - aba.getMaxRows());
+  }
+  if (cabecalho.length > aba.getMaxColumns()) {
+    aba.insertColumnsAfter(aba.getMaxColumns(), cabecalho.length - aba.getMaxColumns());
+  }
+  const intervalo = aba.getRange(1, 1, dados.length, cabecalho.length);
+
+  // Formato de texto nas colunas de períodos e datas, para o Sheets não as converter
+  cabecalho.forEach((nome, i) => {
+    if (/periodo|mesEano/i.test(nome)) {
+      aba.getRange(1, i + 1, dados.length, 1).setNumberFormat('@');
     }
   });
 
-  curso.situacaoPorPeriodo = Object.keys(mapa).sort().map(p => {
-    const { situacaoTexto, ...dados } = mapa[p];
-    return dados;
-  });
-
-  // Condição de saúde
-  const marcados = {};
-  let outras = '';
-  fSaude.getDataRange().getValues().slice(1).forEach(([, chave, valor]) => {
-    if (chave === 'outras') outras = String(valor).trim();
-    else marcados[chave] = valor === true;
-  });
-
-  const condicaoSaude = {};
-  SAUDE.forEach(([grupo, chaves]) => {
-    const destino = grupo ? (condicaoSaude[grupo] = {}) : condicaoSaude;
-    chaves.forEach(c => destino[c] = marcados[c] === true);
-  });
-  condicaoSaude.outras = outras;
-
-  if (erros.length) {
-    ui.alert('Corrija os erros:\n\n' + erros.slice(0, 20).join('\n'));
-    return;
-  }
-
-  const json = JSON.stringify({ curso: curso, condicaoSaude: condicaoSaude }, null, 2);
-  const nome = 'dados_' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss') + '.json';
-  const ficheiro = DriveApp.createFile(nome, json, 'application/json');
-  ui.alert('Ficheiro criado:\n' + ficheiro.getUrl());
+  intervalo.setValues(dados);
+  aba.getRange(1, 1, 1, cabecalho.length).setFontWeight('bold').setBackground('#d9e2f3');
+  aba.setFrozenRows(1);
+  aba.autoResizeColumns(1, cabecalho.length);
 }
 
-function dataValida_(texto) {
-  const m = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!m) return false;
-  const dia = Number(m[1]), mes = Number(m[2]), ano = Number(m[3]);
-  const data = new Date(ano, mes - 1, dia);
-  const atual = new Date().getFullYear();
-  return data.getDate() === dia && data.getMonth() === mes - 1 &&
-    ano >= atual - ANOS_ATRAS && ano <= atual;
+// Converte { sensorial: { surdez: false } } em { 'sensorial.surdez': false }
+function achatar(objeto, prefixo = '') {
+  return Object.entries(objeto).reduce((resultado, [chave, valor]) => {
+    const nome = prefixo + chave;
+    if (typeof valor === 'object') {
+      return Object.assign(resultado, achatar(valor, nome + '.'));
+    }
+    resultado[nome] = valor;
+    return resultado;
+  }, {});
+}
+
+
+function gerarRegisto() {
+  return {
+    curso: gerarCurso(),
+    condicaoSaude: gerarCondicaoSaude()
+  };
+}
+
+
+/* ---------- Períodos ----------
+ * Cada período "AAAA/P" é convertido num índice (ano * 2 + P - 1),
+ * o que facilita somar e comparar semestres.
+ */
+function indiceAtual() {
+  const hoje = new Date();
+  return hoje.getFullYear() * 2 + (hoje.getMonth() < 6 ? 0 : 1);
+}
+
+function formatarPeriodo(indice) {
+  return `${Math.floor(indice / 2)}/${(indice % 2) + 1}`;
+}
+
+function gerarDataConclusao(indice) {
+  const ano = Math.floor(indice / 2);
+  const mes = indice % 2 === 0 ? '06' : '12';
+  const dia = String(inteiroEntre(1, 20)).padStart(2, '0');
+  return `${dia}/${mes}/${ano}`;
+}
+
+
+/* ---------- Curso ---------- */
+function gerarCurso() {
+  const atual = indiceAtual();
+  const minimo = (new Date().getFullYear() - CONFIG.anosRetroativos) * 2;
+  const concluido = Math.random() < CONFIG.probConcluido;
+  // 'Concluida' é exclusiva dos alunos concluintes
+  const situacaoMatricula = concluido
+    ? 'Concluida'
+    : sortear(SITUACOES_MATRICULA.filter(s => s !== 'Concluida'));
+
+  let ingresso;
+  let conclusao = null;
+  let ultimoPeriodo;
+
+  if (concluido) {
+    const duracao = inteiroEntre(CONFIG.minPeriodosCurso, CONFIG.maxPeriodosCurso);
+    // A conclusão tem de ser anterior ao período atual
+    ingresso = inteiroEntre(minimo, atual - duracao);
+    conclusao = ingresso + duracao - 1;
+    ultimoPeriodo = conclusao;
+  } else {
+    ingresso = inteiroEntre(atual - CONFIG.maxPeriodosCurso + 1, atual);
+    // Matrícula trancada ou afastamento: sem inscrição no período atual
+    ultimoPeriodo = situacaoMatricula === 'Ativa' ? atual : atual - 1;
+  }
+
+  const aprovadas = new Set();
+  const situacaoPorPeriodo = [];
+
+  for (let p = ingresso; p <= ultimoPeriodo; p++) {
+    const inscrito = !concluido && p === atual;
+    const disponiveis = DISCIPLINAS.filter(d => !aprovadas.has(d));
+
+    const disciplinasCursadas = baralhar(disponiveis)
+      .slice(0, inteiroEntre(1, 3))
+      .map(nomeDisciplina => {
+        // Disciplinas em curso ainda não têm resultado
+        const resultado = inscrito ? null : sortearResultado();
+        if (resultado === 'Aprov. Nota') aprovadas.add(nomeDisciplina);
+        return { nomeDisciplina, resultado };
+      });
+
+    situacaoPorPeriodo.push({
+      periodo: formatarPeriodo(p),
+      situacao: inscrito ? 'Inscrito' : 'Cursado',
+      disciplinasCursadas
+    });
+  }
+
+  return {
+    nomeCurso: NOME_CURSO,
+    periodoIngresso: formatarPeriodo(ingresso),
+    metodoIngresso: sortear(METODOS_INGRESSO),
+    periodoConclusao: concluido ? formatarPeriodo(conclusao) : null,
+    mesEanoConclusao: concluido ? gerarDataConclusao(conclusao) : null,
+    situacaoMatricula,
+    situacaoPorPeriodo
+  };
+}
+
+// Aprovação mais provável do que os restantes resultados
+function sortearResultado() {
+  return Math.random() < 0.7 ? RESULTADOS[0] : sortear(RESULTADOS.slice(1));
+}
+
+
+/* ---------- Condição de saúde ---------- */
+function gerarCondicaoSaude() {
+  const condicao = {
+    fisicoMotora: criarGrupo(['tetraplegia', 'paraplegia', 'diplegia', 'hemiplegia',
+      'monoplegia', 'amputacao', 'nanismo', 'paralisiaCerebral', 'multiplasDeficiencias']),
+    sensorial: criarGrupo(['surdocegueira', 'surdez', 'deficienciaAuditivaParcial',
+      'cegueira', 'baixaVisao', 'visaoMonocular']),
+    intelectual: criarGrupo(['limitacaoCognitiva']),
+    transtornosGlobaisDesenvolvimento: criarGrupo(['sindromeDeRett', 'sindromeDeHeller']),
+    dificuldadesAprendizagem: criarGrupo(['dislexia', 'dislalia', 'disgrafia', 'discalculia']),
+    sindromeDeDown: false,
+    transtornoEspectroAutista: false,
+    transtornoDefictAtencaoHiperatividade: false,
+    transtornoOpositorDesafiador: false,
+    altasHabilidadesSuperDotacao: false,
+    outras: ''
+  };
+
+  if (Math.random() >= CONFIG.probComCondicaoSaude) return condicao;
+
+  // Lista todos os campos booleanos e marca um deles como verdadeiro
+  const campos = [];
+  Object.keys(condicao).forEach(chave => {
+    if (typeof condicao[chave] === 'boolean') {
+      campos.push([condicao, chave]);
+    } else if (typeof condicao[chave] === 'object') {
+      Object.keys(condicao[chave]).forEach(sub => campos.push([condicao[chave], sub]));
+    }
+  });
+
+  if (Math.random() < 0.1) {
+    condicao.outras = sortear(OUTRAS_CONDICOES);
+  } else {
+    const [objeto, chave] = sortear(campos);
+    objeto[chave] = true;
+  }
+  return condicao;
+}
+
+
+/* ---------- Utilitários ---------- */
+function criarGrupo(chaves) {
+  return Object.fromEntries(chaves.map(chave => [chave, false]));
+}
+
+function inteiroEntre(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function sortear(lista) {
+  return lista[inteiroEntre(0, lista.length - 1)];
+}
+
+function baralhar(lista) {
+  const copia = lista.slice();
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = inteiroEntre(0, i);
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
 }
