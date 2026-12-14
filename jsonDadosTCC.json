@@ -1,25 +1,43 @@
 {
   "curso": {
     "nomeCurso": "Nome do Curso",
-    "periodoIngresso": "ANO/X",
-    "metodoIngresso": 
-    ["Vestibular", "Aproveitamento de Estudos", "Transferência Externa Obrigatória", "Transferência Externa Facultativa", "Convênio de Cooperação Internacional", "Matrícula Cortesia"],
-    "periodoConclusao": "ANO/X"
-    "mesEanoConclusao": "Data Válida",
+    "periodoIngresso": "AAAA/P",
+    "metodoIngresso": [
+      "Vestibular",
+      "Aproveitamento de Estudos",
+      "Transferência Externa Obrigatória",
+      "Transferência Externa Facultativa",
+      "Convênio de Cooperação Internacional",
+      "Matrícula Cortesia"
+    ],
+    "periodoConclusao": "AAAA/P",
+    "mesEanoConclusao": "DD/MM/AAAA",
+    "situacaoMatricula": [
+      "Ativa",
+      "Trancada",
+      "Afastamento"
+    ],
+    "situacaoPorPeriodo": [
+      {
+        "periodo": "AAAA/P",
+        "situacao": [
+          "Cursado",
+          "Inscrito"
+        ],
+        "disciplinasCursadas": [
+          { 
+            "nomeDisciplina": "Nome da Disciplina",
+            "resultado": [
+              "Aprov. Nota",
+              "Reprov. Nota",
+              "Cancelado",
+              "Reprov. Freq."
+            ]
+          }
+        ]
+      }
+    ]
   },
-  "situacaoMatricula": ["Ativa", "Trancada", "Afastamento"],
-  "situacaoPorPeriodo": [
-    {
-      "periodo": "ANO/X",
-      "situacao": ["Cursado", "Inscrito"],
-      "disciplinasCursadas": [
-        { 
-          "nomeDisciplina": "nome",
-          "resultado": ["Aprov. Nota", "Reprov. Nota", "Cancelado", "Reprov. Freq."]
-        }
-      ]
-    }
-  ],
   "condicaoSaude": {
     "fisicoMotora": {
       "tetraplegia": false,
@@ -40,11 +58,9 @@
       "baixaVisao": false,
       "visaoMonocular": false
     },
-    "intelectuais": {
+    "intelectual": {
       "limitacaoCognitiva": false
     },
-    "sindromeDeDown": false,
-    "transtornoEspectroAutista": false,
     "transtornosGlobaisDesenvolvimento": {
       "sindromeDeRett": false,
       "sindromeDeHeller": false
@@ -55,10 +71,11 @@
       "disgrafia": false,
       "discalculia": false
     },
+    "sindromeDeDown": false,
+    "transtornoEspectroAutista": false,
     "transtornoDefictAtencaoHiperatividade": false,
     "transtornoOpositorDesafiador": false,
     "altasHabilidadesSuperDotacao.": false,
-    "outros": false,
-    "informeOutros": "String"
+    "outras": "String"
   }
 }
