@@ -9,7 +9,7 @@ const CONFIG = {
   minPeriodosCurso: 8,     // duração mínima para concluir o curso
   maxPeriodosCurso: 12,    // duração máxima gerada
   probConcluido: 0.3,
-  probComCondicaoSaude: 0.2,
+  probPeriodoTrancado: 0.08, // probabilidade de um período passado ter sido trancado
   nomeFicheiro: 'dados_alunos'
 };
 
@@ -51,6 +51,7 @@ function gerarFolhaDeCalculo() {
 
   const folha = obterFolha();
   escreverAlunos(obterAba(folha, 'Alunos'), registos);
+  escreverPeriodos(obterAba(folha, 'Periodos', 1), registos); // segunda aba
   escreverDisciplinas(obterAba(folha, 'Disciplinas'), registos);
 
   Logger.log('Folha de cálculo atualizada: ' + folha.getUrl());
@@ -79,8 +80,9 @@ function obterFolha() {
   return folha;
 }
 
-function obterAba(folha, nome) {
-  return folha.getSheetByName(nome) || folha.insertSheet(nome);
+function obterAba(folha, nome, posicao) {
+  return folha.getSheetByName(nome) ||
+    folha.insertSheet(nome, posicao ?? folha.getSheets().length);
 }
 
 
@@ -110,15 +112,29 @@ function escreverAlunos(aba, registos) {
   });
 }
 
-// Uma linha por disciplina em cada período; liga à aba "Alunos" por idAluno
+// Uma linha por período de cada aluno
+function escreverPeriodos(aba, registos) {
+  const cabecalho = ['idAluno', 'periodo', 'situacao'];
+  const linhas = [];
+
+  registos.forEach((r, i) => {
+    r.curso.situacaoPorPeriodo.forEach(p => {
+      linhas.push([i + 1, p.periodo, p.situacao]);
+    });
+  });
+
+  escreverTabela(aba, cabecalho, linhas);
+}
+
+// Uma linha por disciplina em cada período; liga à aba "Periodos" por idAluno e periodo
 function escreverDisciplinas(aba, registos) {
-  const cabecalho = ['idAluno', 'periodo', 'situacao', 'nomeDisciplina', 'resultado'];
+  const cabecalho = ['idAluno', 'periodo', 'nomeDisciplina', 'resultado'];
   const linhas = [];
 
   registos.forEach((r, i) => {
     r.curso.situacaoPorPeriodo.forEach(p => {
       p.disciplinasCursadas.forEach(d => {
-        linhas.push([i + 1, p.periodo, p.situacao, d.nomeDisciplina, d.resultado ?? '']);
+        linhas.push([i + 1, p.periodo, d.nomeDisciplina, d.resultado ?? '']);
       });
     });
   });
@@ -219,14 +235,33 @@ function gerarCurso() {
     ultimoPeriodo = conclusao;
   } else {
     ingresso = inteiroEntre(atual - CONFIG.maxPeriodosCurso + 1, atual);
-    // Matrícula trancada ou afastamento: sem inscrição no período atual
-    ultimoPeriodo = situacaoMatricula === 'Ativa' ? atual : atual - 1;
+    // Afastamento: o histórico termina no período anterior ao atual
+    ultimoPeriodo = situacaoMatricula === 'Afastamento' ? atual - 1 : atual;
   }
 
   const aprovadas = new Set();
   const situacaoPorPeriodo = [];
+  // Os concluintes mantêm sempre o mínimo de períodos cursados
+  let trancamentosDisponiveis = concluido
+    ? conclusao - ingresso + 1 - CONFIG.minPeriodosCurso
+    : Infinity;
 
   for (let p = ingresso; p <= ultimoPeriodo; p++) {
+    const trancadoAgora = situacaoMatricula === 'Trancada' && p === atual;
+    // O primeiro período, o atual e o de conclusão não são trancados ao acaso
+    const trancadoAntes = p > ingresso && p < atual && p !== conclusao &&
+      trancamentosDisponiveis > 0 && Math.random() < CONFIG.probPeriodoTrancado;
+
+    if (trancadoAgora || trancadoAntes) {
+      trancamentosDisponiveis--;
+      situacaoPorPeriodo.push({
+        periodo: formatarPeriodo(p),
+        situacao: 'Trancado',
+        disciplinasCursadas: []
+      });
+      continue;
+    }
+
     const inscrito = !concluido && p === atual;
     const disponiveis = DISCIPLINAS.filter(d => !aprovadas.has(d));
 
@@ -281,9 +316,7 @@ function gerarCondicaoSaude() {
     outras: ''
   };
 
-  if (Math.random() >= CONFIG.probComCondicaoSaude) return condicao;
-
-  // Lista todos os campos booleanos e marca um deles como verdadeiro
+  // Todos os alunos têm uma condição: um campo booleano ou um texto em 'outras'
   const campos = [];
   Object.keys(condicao).forEach(chave => {
     if (typeof condicao[chave] === 'boolean') {
