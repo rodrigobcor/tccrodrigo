@@ -23,7 +23,8 @@
         "periodo": "AAAA/P",
         "situacao": [
           "Cursado",
-          "Inscrito"
+          "Inscrito",
+          "Trancado"
         ],
         "disciplinasCursadas": [
           { 
