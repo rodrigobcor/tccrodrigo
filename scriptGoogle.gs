@@ -4,7 +4,7 @@
  * Para executar: selecionar a função gerarFolhaDeCalculo e clicar em "Executar".
  */
 const CONFIG = {
-  quantidade: 20,          // número de registos a gerar
+  quantidade: 1067,          // número de registos a gerar
   anosRetroativos: 12,     // AAAA >= ano atual - 12
   minPeriodosCurso: 8,     // duração mínima para concluir o curso
   maxPeriodosCurso: 12,    // duração máxima gerada
@@ -29,18 +29,48 @@ const DISCIPLINAS = [
   'Gestão de Projetos', 'Ética na Computação', 'Projeto Final'
 ];
 
-const METODOS_INGRESSO = [
-  'Vestibular',
-  'Aproveitamento de Estudos',
-  'Transferência Externa Obrigatória',
-  'Transferência Externa Facultativa',
-  'Convênio de Cooperação Internacional',
-  'Matrícula Cortesia'
+// Pesos por 1000 ingressantes (estimativas; ver justificação na conversa)
+const PESOS_INGRESSO = [
+  ['Vestibular', 889],
+  ['Transferência Externa Facultativa', 60],
+  ['Aproveitamento de Estudos', 40],
+  ['Transferência Externa Obrigatória', 8],
+  ['Convênio de Cooperação Internacional', 2],
+  ['Matrícula Cortesia', 1]
 ];
 
 const SITUACOES_MATRICULA = ['Ativa', 'Trancada', 'Afastamento', 'Concluida'];
 const RESULTADOS = ['Aprov. Nota', 'Reprov. Nota', 'Cancelado', 'Reprov. Freq.'];
-const OUTRAS_CONDICOES = ['Daltonismo', 'Epilepsia', 'Mobilidade reduzida temporária'];
+// Pesos por 100 000 pessoas (estimativas de prevalência na população brasileira)
+const PESOS_CONDICOES = [
+  ['dificuldadesAprendizagem.dislexia', 4000],
+  ['dificuldadesAprendizagem.discalculia', 2500],
+  ['transtornoDefictAtencaoHiperatividade', 2500],
+  ['dificuldadesAprendizagem.disgrafia', 1500],
+  ['sensorial.baixaVisao', 1500],
+  ['intelectual.limitacaoCognitiva', 1200],
+  ['transtornoEspectroAutista', 1200],
+  ['sensorial.deficienciaAuditivaParcial', 1000],
+  ['transtornoOpositorDesafiador', 1000],
+  ['altasHabilidadesSuperDotacao', 1000],
+  ['dificuldadesAprendizagem.dislalia', 800],
+  ['sensorial.visaoMonocular', 500],
+  ['sensorial.cegueira', 200],
+  ['sensorial.surdez', 200],
+  ['fisicoMotora.paralisiaCerebral', 200],
+  ['fisicoMotora.hemiplegia', 150],
+  ['fisicoMotora.monoplegia', 150],
+  ['fisicoMotora.amputacao', 150],
+  ['fisicoMotora.paraplegia', 100],
+  ['sindromeDeDown', 100],
+  ['fisicoMotora.multiplasDeficiencias', 80],
+  ['fisicoMotora.tetraplegia', 40],
+  ['fisicoMotora.diplegia', 30],
+  ['sensorial.surdocegueira', 10],
+  ['fisicoMotora.nanismo', 10],
+  ['transtornosGlobaisDesenvolvimento.sindromeDeRett', 10],
+  ['transtornosGlobaisDesenvolvimento.sindromeDeHeller', 1]
+];
 
 
 function gerarFolhaDeCalculo() {
@@ -133,6 +163,10 @@ function escreverDisciplinas(aba, registos) {
 
   registos.forEach((r, i) => {
     r.curso.situacaoPorPeriodo.forEach(p => {
+      if (p.situacao === 'Trancado') {
+        // Período trancado: uma linha sem disciplina, com resultado "Trancado"
+        linhas.push([i + 1, p.periodo, '', 'Trancado']);
+      }
       p.disciplinasCursadas.forEach(d => {
         linhas.push([i + 1, p.periodo, d.nomeDisciplina, d.resultado ?? '']);
       });
@@ -284,7 +318,7 @@ function gerarCurso() {
   return {
     nomeCurso: NOME_CURSO,
     periodoIngresso: formatarPeriodo(ingresso),
-    metodoIngresso: sortear(METODOS_INGRESSO),
+    metodoIngresso: sortearPonderado(PESOS_INGRESSO),
     periodoConclusao: concluido ? formatarPeriodo(conclusao) : null,
     mesEanoConclusao: concluido ? gerarDataConclusao(conclusao) : null,
     situacaoMatricula,
@@ -316,22 +350,12 @@ function gerarCondicaoSaude() {
     outras: ''
   };
 
-  // Todos os alunos têm uma condição: um campo booleano ou um texto em 'outras'
-  const campos = [];
-  Object.keys(condicao).forEach(chave => {
-    if (typeof condicao[chave] === 'boolean') {
-      campos.push([condicao, chave]);
-    } else if (typeof condicao[chave] === 'object') {
-      Object.keys(condicao[chave]).forEach(sub => campos.push([condicao[chave], sub]));
-    }
-  });
-
-  if (Math.random() < 0.1) {
-    condicao.outras = sortear(OUTRAS_CONDICOES);
-  } else {
-    const [objeto, chave] = sortear(campos);
-    objeto[chave] = true;
-  }
+  // Todos os alunos têm exatamente uma condição, sorteada com os pesos acima
+  // O campo 'outras' fica sempre vazio
+  const partes = sortearPonderado(PESOS_CONDICOES).split('.');
+  const campo = partes.pop();
+  const objeto = partes.length ? condicao[partes[0]] : condicao;
+  objeto[campo] = true;
   return condicao;
 }
 
@@ -347,6 +371,17 @@ function inteiroEntre(min, max) {
 
 function sortear(lista) {
   return lista[inteiroEntre(0, lista.length - 1)];
+}
+
+// itens: [[valor, peso], ...]
+function sortearPonderado(itens) {
+  const total = itens.reduce((soma, item) => soma + item[1], 0);
+  let alvo = Math.random() * total;
+  for (const [valor, peso] of itens) {
+    alvo -= peso;
+    if (alvo < 0) return valor;
+  }
+  return itens[itens.length - 1][0];
 }
 
 function baralhar(lista) {
